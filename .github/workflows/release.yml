@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest already ships the Android SDK (ANDROID_HOME)
       - name: Decode keystore (optional)
         env:
           KEYSTORE_B64: ${{ secrets.SLIDEPEN_KEYSTORE_B64 }}
