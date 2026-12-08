@@ -44,7 +44,7 @@ final class App: NSObject, NSApplicationDelegate {
         startServer()
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.adbReverseIfNeeded() }
         adbReverseIfNeeded()
-        NSLog("SlidePen screen capture permission: \(CGPreflightScreenCaptureAccess())")
+        NSLog("SlidePen permissions: screen=\(CGPreflightScreenCaptureAccess()) accessibility=\(AXIsProcessTrusted())")
         Timer.scheduledTimer(withTimeInterval: 0.33, repeats: true) { [weak self] _ in self?.captureTick() }
     }
 
@@ -76,6 +76,9 @@ final class App: NSObject, NSApplicationDelegate {
         m.addItem(state)
         if !CGPreflightScreenCaptureAccess() {
             m.addItem(NSMenuItem(title: L("⚠️ No Screen Recording permission (click to open Settings)"), action: #selector(openCapturePrefs), keyEquivalent: ""))
+        }
+        if !AXIsProcessTrusted() {
+            m.addItem(NSMenuItem(title: L("⚠️ No Accessibility permission — ◀ ▶ can't change slides (click to open Settings)"), action: #selector(openAXPrefs), keyEquivalent: ""))
         }
         m.addItem(.separator())
         m.addItem(NSMenuItem(title: L("Clear ink"), action: #selector(clearAll), keyEquivalent: "k"))
@@ -110,6 +113,9 @@ final class App: NSObject, NSApplicationDelegate {
         Pairing.reset()
         if peer?.secure == true { peer?.close() }
         pairingWindow?.close()
+    }
+    @objc func openAXPrefs() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
     @objc func openCapturePrefs() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
@@ -218,7 +224,9 @@ final class App: NSObject, NSApplicationDelegate {
                 overlay.setNeedsDisplay(CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28))
             }
         case 7: // KEY
-            pressKey(r.i32() == 0 ? 123 : 124)  // ← / →
+            let next = r.i32() != 0
+            if !AXIsProcessTrusted() { NSLog("SlidePen: key ignored, no Accessibility permission"); rebuildMenu() }
+            sendSlideKey(next ? 124 : 123)  // → / ←
         default: break
         }
     }
@@ -226,6 +234,33 @@ final class App: NSObject, NSApplicationDelegate {
     func send(type: UInt8, payload: Data, done: (() -> Void)? = nil) {
         guard let p = peer else { done?(); return }
         p.send(type: type, payload: payload, done: done)
+    }
+
+    /// The app whose window is on top of the annotated display, i.e. what the tablet is showing.
+    func appShownOnTablet() -> NSRunningApplication? {
+        let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+        let bounds = CGDisplayBounds(displayID)
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+        for w in list {   // front to back
+            guard (w[kCGWindowLayer as String] as? Int) == 0,
+                  let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let wb = CGRect(dictionaryRepresentation: b as CFDictionary),
+                  wb.width > 100, wb.height > 100, wb.intersects(bounds) else { continue }
+            return NSRunningApplication(processIdentifier: pid)
+        }
+        return nil
+    }
+
+    /// ← / → go to the app shown on the tablet, bringing it to the front first if needed,
+    /// so slides change even if you last clicked somewhere else on the Mac.
+    func sendSlideKey(_ code: CGKeyCode) {
+        if let target = appShownOnTablet(), target != NSWorkspace.shared.frontmostApplication {
+            target.activate()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { self.pressKey(code) }
+        } else {
+            pressKey(code)
+        }
     }
 
     func pressKey(_ code: CGKeyCode) {
