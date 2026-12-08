@@ -45,6 +45,13 @@ final class App: NSObject, NSApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.adbReverseIfNeeded() }
         adbReverseIfNeeded()
         NSLog("SlidePen permissions: screen=\(CGPreflightScreenCaptureAccess()) accessibility=\(AXIsProcessTrusted())")
+        // Heartbeat: Wi‑Fi can lose the "connection closed" signal, so both sides ping every second
+        // and drop a link that has been silent for a few seconds.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, let p = self.peer else { return }
+            if Date().timeIntervalSince(p.lastHeard) > 5 { NSLog("SlidePen: tablet went silent, dropping"); p.close(); return }
+            p.send(type: 23, payload: Data())   // PING
+        }
         Timer.scheduledTimer(withTimeInterval: 0.33, repeats: true) { [weak self] _ in self?.captureTick() }
     }
 

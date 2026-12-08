@@ -13,6 +13,7 @@ final class Peer {
 
     private let pairingKey: SymmetricKey?
     private var rx = Data()
+    private(set) var lastHeard = Date()
     private var ready = false
     private var closed = false
     private var sendKey: SymmetricKey?
@@ -48,7 +49,7 @@ final class Peer {
     private func receive() {
         conn.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] data, _, done, err in
             guard let self, !self.closed else { return }
-            if let data { self.rx.append(data); self.process() }
+            if let data { self.lastHeard = Date(); self.rx.append(data); self.process() }
             if done || err != nil { self.close(); return }
             self.receive()
         }

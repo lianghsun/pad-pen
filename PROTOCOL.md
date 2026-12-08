@@ -7,7 +7,8 @@ The tablet is the TCP client; the Mac app listens on two ports.
 | USB   | `127.0.0.1:7788` | `adb reverse tcp:7788 tcp:7788` (the Mac app runs it every 3 s) | none (never leaves the cable) |
 | Wi‑Fi | `*:7789`, Bonjour `_slidepen._tcp` | NSD discovery, falling back to the IPs in the pairing info | AES‑256‑GCM, per-session keys |
 
-The tablet tries USB first, then Wi‑Fi if it is paired.
+The tablet tries USB first, then Wi‑Fi if it is paired. Both sides ping every second; a link that is
+silent for 4–5 s is dropped and the tablet reconnects.
 
 ## Frames
 
@@ -24,12 +25,14 @@ Coordinates are normalized to the Mac screen image: `x, y` in 0..1; `width` is a
 | 5 | CLEAR | — |
 | 6 | HOVER | x:f32, y:f32 (x < 0 → hide) |
 | 7 | KEY   | code:i32 (0 = previous slide, 1 = next slide) |
+| 8 | PING  | — (sent when idle for 1 s) |
 
 ### Mac → Tablet
 | type | name  | payload |
 |------|-------|---------|
 | 21 | HELLO | — (first frame of every session) |
 | 22 | PAIR  | pairing JSON (USB only, see below) |
+| 23 | PING  | — (every second) |
 | 5  | CLEAR | — |
 | 20 | FRAME | JPEG of the current screen, overlay excluded; at most one in flight |
 

@@ -74,8 +74,8 @@ class Link(
             Socket().also { socket = it }.use { s ->
                 s.tcpNoDelay = true
                 s.connect(addr, if (secure) 1500 else 600)
-                // The Mac greets immediately. If nothing arrives (e.g. adb forwards to a Mac app that
-                // isn't listening), give up instead of waiting forever.
+                // The Mac greets immediately and then pings every second. If nothing arrives for a
+                // few seconds (adb forwarding to nothing, or a Wi‑Fi link that died silently), reconnect.
                 s.soTimeout = 3000
                 val out = DataOutputStream(s.getOutputStream().buffered())
                 val inp = DataInputStream(s.getInputStream().buffered())
@@ -96,7 +96,8 @@ class Link(
                     var ctr = 0L
                     try {
                         while (!s.isClosed) {
-                            var msg = queue.poll(500, TimeUnit.MILLISECONDS) ?: continue
+                            // nothing to send for a second → PING, so the Mac knows we're alive
+                            var msg = queue.poll(1000, TimeUnit.MILLISECONDS) ?: byteArrayOf(8, 0, 0, 0, 0)
                             while (true) {
                                 if (sk != null) {
                                     val rec = SessionCrypto.seal(sk, ctr++, msg)
@@ -120,7 +121,7 @@ class Link(
                         val buf = ByteArray(5 + len); buf[0] = type.toByte()
                         ByteBuffer.wrap(buf, 1, 4).putInt(len); inp.readFully(buf, 5, len); buf
                     }
-                    if (!talked) { talked = true; s.soTimeout = 0; onState(if (secure) "Wi‑Fi" else "USB") }
+                    if (!talked) { talked = true; s.soTimeout = 4000; onState(if (secure) "Wi‑Fi" else "USB") }
                     when (frame[0].toInt() and 0xff) {
                         20 -> BitmapFactory.decodeByteArray(frame, 5, frame.size - 5)?.let(onFrame)
                         5 -> onClear()
