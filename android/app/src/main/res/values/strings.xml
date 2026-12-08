@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SlidePen</string>
+    <string name="status_connected">● Connected to Mac (%1$s)</string>
+    <string name="status_searching">○ Looking for “%1$s”… (USB or same Wi‑Fi)</string>
+    <string name="status_waiting">○ Waiting for Mac… (plug in USB, or ⚙ to scan QR code)</string>
+    <string name="paired_toast">Paired with “%1$s”. You can now unplug and use Wi‑Fi.</string>
+    <string name="settings_title">SlidePen settings</string>
+    <string name="settings_scan">Scan the Mac\'s QR code to pair (Wi‑Fi)</string>
+    <string name="settings_finger">Write with finger (for tablets without a stylus)</string>
+    <string name="settings_unpair">Unpair “%1$s”</string>
+    <string name="settings_not_paired">(Not paired)</string>
+    <string name="finger_on">Finger mode: write with your finger, change slides with ◀ ▶</string>
+    <string name="finger_off">Stylus mode: swipe with a finger to change slides</string>
+    <string name="unpaired">Unpaired</string>
+    <string name="not_slidepen_qr">That isn\'t a SlidePen QR code</string>
+    <string name="scanner_failed">Can\'t open the scanner: %1$s</string>
+    <string name="tool_highlighter">Mark</string>
+    <string name="tool_eraser">Erase</string>
+    <string name="tool_clear">Clear</string>
+</resources>

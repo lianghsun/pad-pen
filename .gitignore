@@ -1,0 +1,15 @@
+.DS_Store
+# mac
+mac/.build/
+mac/build/
+mac/.swiftpm/
+# android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+*.apk
+*.jks
+*.keystore

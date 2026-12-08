@@ -1,0 +1,60 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+      - name: Decode keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.SLIDEPEN_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SLIDEPEN_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build APK
+        working-directory: android
+        env:
+          SLIDEPEN_KEYSTORE_PASSWORD: ${{ secrets.SLIDEPEN_KEYSTORE_PASSWORD }}
+          SLIDEPEN_KEY_ALIAS: ${{ secrets.SLIDEPEN_KEY_ALIAS }}
+          SLIDEPEN_KEY_PASSWORD: ${{ secrets.SLIDEPEN_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+      - run: cp android/app/build/outputs/apk/release/app-release.apk SlidePen.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: SlidePen.apk }
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: mac/build-app.sh --no-install
+      - name: Package DMG
+        run: |
+          mkdir dmg && cp -R mac/build/SlidePen.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname SlidePen -srcfolder dmg -ov -format UDZO SlidePen.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: SlidePen.dmg }
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [android, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android/SlidePen.apk
+            mac/SlidePen.dmg

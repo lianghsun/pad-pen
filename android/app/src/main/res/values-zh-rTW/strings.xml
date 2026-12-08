@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_connected">● 已連線 Mac（%1$s）</string>
+    <string name="status_searching">○ 尋找「%1$s」…（USB 或同一個 Wi‑Fi）</string>
+    <string name="status_waiting">○ 等待 Mac…（接 USB，或 ⚙ 掃 QR code 配對）</string>
+    <string name="paired_toast">已和「%1$s」配對，之後拔掉線也能用 Wi‑Fi 連線</string>
+    <string name="settings_title">SlidePen 設定</string>
+    <string name="settings_scan">掃描 Mac 的 QR code 配對（Wi‑Fi）</string>
+    <string name="settings_finger">手指也能寫字（沒有手寫筆的平板用）</string>
+    <string name="settings_unpair">取消和「%1$s」的配對</string>
+    <string name="settings_not_paired">（尚未配對）</string>
+    <string name="finger_on">手指模式：手指寫字，用右下 ◀ ▶ 翻頁</string>
+    <string name="finger_off">手寫筆模式：手指左右滑翻頁</string>
+    <string name="unpaired">已取消配對</string>
+    <string name="not_slidepen_qr">這不是 SlidePen 的 QR code</string>
+    <string name="scanner_failed">無法開啟掃描器：%1$s</string>
+    <string name="tool_highlighter">螢光</string>
+    <string name="tool_eraser">擦</string>
+    <string name="tool_clear">清</string>
+</resources>
