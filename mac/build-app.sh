@@ -27,7 +27,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 </dict></plist>
 EOF
 ID="SlidePen Local Signing"
-if security find-identity -p codesigning | grep -q "$ID"; then codesign --force --deep -s "$ID" "$APP"; else codesign --force --deep -s - "$APP"; fi
+# (no `| grep -q` here: with pipefail, grep exiting early makes the pipeline "fail")
+if [[ "$(security find-identity -p codesigning)" == *"$ID"* ]]; then codesign --force --deep -s "$ID" "$APP"; else codesign --force --deep -s - "$APP"; fi
 echo "Built $PWD/$APP"
 # Install to /Applications so Spotlight / Dock point at the latest build (skipped in CI or with --no-install).
 if [[ -z "${CI:-}" && "${1:-}" != "--no-install" ]]; then
