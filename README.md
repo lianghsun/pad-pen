@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/demo.gif" alt="Writing on a Galaxy Tab while the ink appears on the Mac's Google Slides" width="820">
-</p>
-
 <h1 align="center">SlidePen</h1>
 <p align="center"><b>Use your Android tablet as a pen for whatever is on your Mac's screen: Google Slides, PowerPoint, Keynote, PDFs, a shared screen in Meet or Zoom.</b></p>
 <p align="center"><a href="README.zh-TW.md">繁體中文</a></p>

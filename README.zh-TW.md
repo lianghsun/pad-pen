@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/demo.gif" alt="在 Galaxy Tab 上書寫，筆跡同步出現在 Mac 的 Google 簡報上" width="820">
-</p>
-
 <h1 align="center">SlidePen</h1>
 <p align="center"><b>把 Android 平板變成 Mac 的簡報手寫筆。Google 簡報、PowerPoint、Keynote、PDF，以及在 Meet 或 Zoom 分享的畫面，都能直接寫。</b></p>
 <p align="center"><a href="README.md">English</a></p>
