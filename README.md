@@ -66,6 +66,12 @@ SlidePen sets up the connection itself and also pairs Wi‑Fi automatically, so 
 The **✎** menu on the Mac has *Clear ink*, *Auto-clear on slide change*, the display to annotate,
 pairing and *Quit*.
 
+### Presenting in a video call (Google Meet, Zoom, Teams…)
+
+The ink is drawn in its own transparent layer on top of the whole screen, so remote viewers only see it if
+you share **your entire screen** (the display you annotate). Sharing a single browser tab or window, such as
+the Google Slides tab, leaves the ink out.
+
 ## Language
 
 SlidePen follows the system language: English or Traditional Chinese. To pick a language for SlidePen
