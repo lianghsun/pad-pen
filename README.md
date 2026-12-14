@@ -18,7 +18,9 @@ SlidePen works with all of them, including Google Slides' presenter mode, which 
   - Undo and clear.
   - Hover the pen to show a red laser dot on the Mac.
   - Swipe with a finger to change slides.
-- **Any Android tablet.** Built and tested on a Galaxy Tab S7+. Any stylus tablet should work, and a
+- **Drawing-tablet mode.** Switch the pen to act like a Wacom tablet: the app under the pen receives real
+  pen input with pressure and keeps the ink, for example PowerPoint's slide-show pen.
+- **Any Android tablet.** Built and tested on a Galaxy Tab S7+ and S8 Ultra. Any stylus tablet should work, and a
   finger mode covers tablets without one.
 
 ## Install
@@ -65,6 +67,18 @@ SlidePen sets up the connection itself and also pairs Wi‑Fi automatically, so 
 
 The **✎** menu on the Mac has *Clear ink*, *Auto-clear on slide change*, the display to annotate,
 pairing and *Quit*.
+
+### Drawing-tablet mode: ink that is saved in the file
+
+The overlay ink is not part of your slides. To keep what you write, turn on **✎ → Drawing tablet mode**
+(⌘T). The pen then works like a drawing tablet: it moves the Mac pointer and draws with pressure in the app
+under it, and that app keeps the ink.
+
+- **PowerPoint:** start the slide show, press **⌘P** for the pen and write. When you press Esc, choose
+  **Keep** to save the ink in the slides.
+- **Drawing apps** (Freeform, Photoshop, Krita…): pick a brush and draw. The S Pen's eraser end works as an eraser.
+- The tablet's undo button sends ⌘Z. Clear does nothing in this mode, because the ink belongs to the app.
+- Turn the mode off again for presenting over Google Slides or anything else without its own pen.
 
 ### Presenting in a video call (Google Meet, Zoom, Teams…)
 

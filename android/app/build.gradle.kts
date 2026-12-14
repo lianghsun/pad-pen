@@ -9,8 +9,8 @@ android {
         applicationId = "io.github.lianghsun.slidepen"
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     // Release signing comes from env vars (CI secrets). Without them, release builds use the debug key.
     val ks = System.getenv("SLIDEPEN_KEYSTORE")
