@@ -34,7 +34,16 @@ Coordinates are normalized to the Mac screen image: `x, y` in 0..1; `width` is a
 | 22 | PAIR  | pairing JSON (USB only, see below) |
 | 23 | PING  | — (every second) |
 | 5  | CLEAR | — |
+| 24 | MODE  | u8: 0 = presenter (overlay), 1 = drawing tablet. Sent after HELLO and whenever it changes |
 | 20 | FRAME | JPEG of the current screen, overlay excluded; at most one in flight |
+
+## Drawing-tablet mode
+
+In MODE 1 the Mac does not draw strokes itself. It turns BEGIN / POINT / END / HOVER into macOS tablet
+events (tablet proximity plus mouse events with the tablet-point subtype and pressure), so the app under the
+pen draws and keeps the ink. A BEGIN whose color is fully transparent (alpha 0) is the eraser end of the pen.
+ERASE (the undo button) becomes ⌘Z, and CLEAR is ignored. The tablet keeps its own ink only until a screenshot
+taken after the stroke arrives.
 
 ## Pairing
 

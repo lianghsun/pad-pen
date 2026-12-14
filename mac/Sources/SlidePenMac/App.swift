@@ -24,6 +24,10 @@ final class App: NSObject, NSApplicationDelegate {
     var frameInFlight = false   // back-pressure: never queue more than one screenshot
     var captureErrorLogged = false
     var autoClearOnChange = false
+    /// Drawing-tablet mode: pen input goes to the app under the pen as real tablet events instead of the overlay.
+    var tabletMode = UserDefaults.standard.bool(forKey: "tabletMode")
+    lazy var tablet = VirtualTablet { [unowned self] in self.screen }
+    var lastCapture = Date.distantPast
     /// adb from Android Studio's SDK or Homebrew (`brew install android-platform-tools`). Without it only Wi‑Fi works.
     lazy var adbPath: String = [
         NSString(string: "~/Library/Android/sdk/platform-tools/adb").expandingTildeInPath,
@@ -52,7 +56,12 @@ final class App: NSObject, NSApplicationDelegate {
             if Date().timeIntervalSince(p.lastHeard) > 5 { NSLog("SlidePen: tablet went silent, dropping"); p.close(); return }
             p.send(type: 23, payload: Data())   // PING
         }
-        Timer.scheduledTimer(withTimeInterval: 0.33, repeats: true) { [weak self] _ in self?.captureTick() }
+        // Tablet mode needs a livelier picture (you watch the app draw); presenting is fine at ~3 fps.
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            if !self.tabletMode && Date().timeIntervalSince(self.lastCapture) < 0.32 { return }
+            self.captureTick()
+        }
     }
 
     // Overlay window: transparent, click-through, above full-screen apps.
@@ -87,6 +96,10 @@ final class App: NSObject, NSApplicationDelegate {
         if !AXIsProcessTrusted() {
             m.addItem(NSMenuItem(title: L("⚠️ No Accessibility permission — ◀ ▶ can't change slides (click to open Settings)"), action: #selector(openAXPrefs), keyEquivalent: ""))
         }
+        m.addItem(.separator())
+        let tm = NSMenuItem(title: L("Drawing tablet mode (pen goes into the app)"), action: #selector(toggleTabletMode), keyEquivalent: "t")
+        tm.state = tabletMode ? .on : .off
+        m.addItem(tm)
         m.addItem(.separator())
         m.addItem(NSMenuItem(title: L("Clear ink"), action: #selector(clearAll), keyEquivalent: "k"))
         let ac = NSMenuItem(title: L("Auto-clear on slide change"), action: #selector(toggleAutoClear), keyEquivalent: "")
@@ -128,6 +141,16 @@ final class App: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
     }
     @objc func toggleAutoClear() { autoClearOnChange.toggle(); rebuildMenu() }
+    @objc func toggleTabletMode() {
+        tabletMode.toggle()
+        UserDefaults.standard.set(tabletMode, forKey: "tabletMode")
+        tablet.reset()
+        clearAll()
+        sendMode()
+        if tabletMode && !AXIsProcessTrusted() { openAXPrefs() }
+        rebuildMenu()
+    }
+    func sendMode() { send(type: 24, payload: Data([tabletMode ? 1 : 0])) }
     @objc func pickScreen(_ sender: NSMenuItem) {
         screenIndex = sender.tag
         overlayWindow.setFrame(screen.frame, display: true)
@@ -179,12 +202,22 @@ final class App: NSObject, NSApplicationDelegate {
         p.onReady = { [weak self, weak p] in
             guard let self, let p else { return }
             self.pending[ObjectIdentifier(p)] = nil
-            if let old = self.peer, old !== p { old.onClose = nil; old.close() }
+            if let old = self.peer, old !== p {
+                // One tablet at a time. Keep a live tablet rather than letting two of them kick each
+                // other off forever; only a USB cable takes over from a Wi‑Fi tablet.
+                let oldAlive = Date().timeIntervalSince(old.lastHeard) < 3
+                if oldAlive && !(old.secure && !p.secure) {
+                    NSLog("SlidePen: another tablet (\(p.label)) is already connected, refusing")
+                    p.onClose = nil; p.close(); return
+                }
+                old.onClose = nil; old.close()
+            }
             self.peer = p
             self.lastFrame = Data(); self.frameInFlight = false
             NSLog("SlidePen: tablet connected via \(p.label)")
             p.send(type: 21, payload: Data())                       // HELLO
             if !p.secure { p.send(type: 22, payload: Pairing.payload()) }  // USB → auto-pair for Wi‑Fi
+            p.send(type: 24, payload: Data([self.tabletMode ? 1 : 0]))     // MODE
             self.rebuildMenu()
         }
         p.onFrame = { [weak self] type, payload in self?.handle(type: type, Reader(payload)) }
@@ -192,12 +225,13 @@ final class App: NSObject, NSApplicationDelegate {
             guard let self, let p else { return }
             self.pending[ObjectIdentifier(p)] = nil
             guard self.peer === p else { return }
-            self.peer = nil; self.overlay.hover = nil; self.overlay.needsDisplay = true; self.rebuildMenu()
+            self.peer = nil; self.tablet.reset(); self.overlay.hover = nil; self.overlay.needsDisplay = true; self.rebuildMenu()
         }
         p.start()
     }
 
     func handle(type: UInt8, _ r: Reader) {
+        if tabletMode { return handleTablet(type: type, r) }
         switch type {
         case 1: // BEGIN
             let id = r.i32(), color = r.i32(), w = CGFloat(r.f32())
@@ -238,6 +272,23 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Tablet mode: the app under the pen does the drawing. A BEGIN with a fully transparent color is the eraser end.
+    func handleTablet(type: UInt8, _ r: Reader) {
+        switch type {
+        case 1:
+            _ = r.i32(); let color = UInt32(bitPattern: r.i32()); _ = r.f32()
+            let x = CGFloat(r.f32()), y = CGFloat(r.f32()), p = CGFloat(r.f32())
+            tablet.begin(x, y, p, eraser: color >> 24 == 0)
+        case 2:
+            _ = r.i32(); tablet.move(CGFloat(r.f32()), CGFloat(r.f32()), CGFloat(r.f32()))
+        case 3: tablet.end()
+        case 4: pressKey(6, flags: .maskCommand)   // undo button → ⌘Z in the app
+        case 6: tablet.hover(CGFloat(r.f32()), CGFloat(r.f32()))
+        case 7: sendSlideKey(r.i32() != 0 ? 124 : 123)
+        default: break   // CLEAR: nothing to clear, the drawing belongs to the app
+        }
+    }
+
     func send(type: UInt8, payload: Data, done: (() -> Void)? = nil) {
         guard let p = peer else { done?(); return }
         p.send(type: type, payload: payload, done: done)
@@ -270,10 +321,13 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    func pressKey(_ code: CGKeyCode) {
+    func pressKey(_ code: CGKeyCode, flags: CGEventFlags = []) {
         let src = CGEventSource(stateID: .hidSystemState)
-        CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
-        CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)
+            if !flags.isEmpty { e?.flags = flags }
+            e?.post(tap: .cghidEventTap)
+        }
     }
 
     // MARK: Screen capture → tablet
@@ -281,6 +335,7 @@ final class App: NSObject, NSApplicationDelegate {
         // Only try once permission is granted; every failed attempt re-shows the system prompt.
         guard conn != nil, !captureBusy, !frameInFlight, CGPreflightScreenCaptureAccess() else { return }
         captureBusy = true
+        lastCapture = Date()
         let target = screen
         let displayID = (target.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
         Task {
@@ -303,7 +358,7 @@ final class App: NSObject, NSApplicationDelegate {
                     guard jpg != self.lastFrame else { return }
                     let changedSlide = !self.lastFrame.isEmpty
                     self.lastFrame = jpg
-                    if changedSlide && self.autoClearOnChange && !self.overlay.strokes.isEmpty { self.clearAll() }
+                    if changedSlide && self.autoClearOnChange && !self.tabletMode && !self.overlay.strokes.isEmpty { self.clearAll() }
                     self.frameInFlight = true
                     self.send(type: 20, payload: jpg) { self.frameInFlight = false }
                 }

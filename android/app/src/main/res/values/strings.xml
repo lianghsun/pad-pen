@@ -18,4 +18,5 @@
     <string name="tool_highlighter">Mark</string>
     <string name="tool_eraser">Erase</string>
     <string name="tool_clear">Clear</string>
+    <string name="tablet_mode">Drawing tablet</string>
 </resources>

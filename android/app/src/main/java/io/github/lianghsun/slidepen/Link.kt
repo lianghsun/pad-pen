@@ -26,6 +26,7 @@ class Link(
     private val onClear: () -> Unit,
     private val onState: (String?) -> Unit,          // "USB" / "Wi‑Fi" / null
     private val onPaired: (PairInfo) -> Unit,
+    private val onMode: (Boolean) -> Unit = {},      // true = drawing-tablet mode
 ) {
     private val queue = LinkedBlockingQueue<ByteArray>()
     @Volatile private var running = true
@@ -125,6 +126,7 @@ class Link(
                     when (frame[0].toInt() and 0xff) {
                         20 -> BitmapFactory.decodeByteArray(frame, 5, frame.size - 5)?.let(onFrame)
                         5 -> onClear()
+                        24 -> onMode(frame.size > 5 && frame[5].toInt() != 0)
                         22 -> PairInfo.parse(String(frame, 5, frame.size - 5))?.let { p ->
                             val cur = pair
                             if (cur == null || !cur.key.contentEquals(p.key) || cur.hosts != p.hosts) {

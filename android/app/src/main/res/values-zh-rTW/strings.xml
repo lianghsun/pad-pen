@@ -17,4 +17,5 @@
     <string name="tool_highlighter">螢光</string>
     <string name="tool_eraser">擦</string>
     <string name="tool_clear">清</string>
+    <string name="tablet_mode">繪圖板模式</string>
 </resources>

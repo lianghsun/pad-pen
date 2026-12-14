@@ -21,6 +21,7 @@ enum class Tool { PEN, HIGHLIGHTER, ERASER }
 class InkStroke(val id: Int, val color: Int, val width: Float) {
     var pts = FloatArray(96); var n = 0
     @Volatile var committed = false
+    var endedAt = 0L
     val isHighlighter get() = Color.alpha(color) < 230
     fun add(x: Float, y: Float, p: Float) {
         if (n + 3 > pts.size) pts = pts.copyOf(pts.size * 2)
@@ -44,6 +45,12 @@ class InkSurface(ctx: Context, private val link: Link) : SurfaceView(ctx),
     var penColor = Color.parseColor("#E53935")
     /** For tablets without a stylus: the finger writes, and slides change with the ◀ ▶ buttons. */
     var fingerDraws = false
+    /**
+     * Drawing-tablet mode (set by the Mac): the app on the Mac draws the ink itself, so local ink is
+     * only a stand-in until a screenshot that contains the real stroke arrives. The eraser is sent
+     * to the Mac as a stroke with a fully transparent color.
+     */
+    @Volatile var tabletMode = false
 
     private val lock = Any()
     private val strokes = ArrayList<InkStroke>()      // guarded by lock
@@ -54,6 +61,28 @@ class InkSurface(ctx: Context, private val link: Link) : SurfaceView(ctx),
     private var fingerDownX = 0f; private var fingerDownY = 0f
 
     private val renderer = CanvasFrontBufferedRenderer(this, this)
+
+    init {
+        // After the screen sleeps or the app comes back, the surface is new and empty: repaint it,
+        // and forget a stroke whose pen-up never arrived (it would hold every new screenshot back).
+        holder.addCallback(object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(h: android.view.SurfaceHolder) {}
+            override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, ht: Int) { recover() }
+            override fun surfaceDestroyed(h: android.view.SurfaceHolder) { current = null }
+        })
+    }
+
+    private fun recover() {
+        current?.let { it.endedAt = System.currentTimeMillis(); it.committed = true; link.end(it.id) }
+        current = null
+        pendingBackground?.let { pendingBackground = null; background = it }
+        postDelayed({ redrawAll() }, 50)
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) recover()
+    }
     private val paint = Paint().apply {
         isAntiAlias = true; style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
@@ -75,6 +104,7 @@ class InkSurface(ctx: Context, private val link: Link) : SurfaceView(ctx),
     /** New Mac screenshot. While the pen is down we hold it, so redraws never compete with ink. */
     fun setBackground(bmp: Bitmap) {
         if (current != null) { pendingBackground = bmp; return }
+        if (tabletMode) dropStandIns()
         background = bmp; redrawAll()
     }
 
@@ -87,6 +117,12 @@ class InkSurface(ctx: Context, private val link: Link) : SurfaceView(ctx),
     fun undo() {
         val s = synchronized(lock) { strokes.removeLastOrNull() } ?: return
         link.erase(s.id); redrawAll()
+    }
+
+    /** Tablet mode: strokes that ended a while ago are in the Mac screenshot by now. */
+    private fun dropStandIns() {
+        val cutoff = System.currentTimeMillis() - 450
+        synchronized(lock) { strokes.removeAll { it.committed && it.endedAt < cutoff } }
     }
 
     fun release() = renderer.release(true)
@@ -107,9 +143,13 @@ class InkSurface(ctx: Context, private val link: Link) : SurfaceView(ctx),
             MotionEvent.ACTION_DOWN -> {
                 requestUnbufferedDispatch(e)   // deliver every sample immediately, not once per vsync
                 link.hover(-1f, -1f)
-                if (erasing) { eraseAt(e.x, e.y, r); return true }
-                val hl = tool == Tool.HIGHLIGHTER
-                val color = if (hl) Color.argb(110, 255, 214, 0) else penColor
+                if (erasing && !tabletMode) { eraseAt(e.x, e.y, r); return true }
+                val hl = tool == Tool.HIGHLIGHTER && !tabletMode
+                val color = when {
+                    erasing -> Color.TRANSPARENT          // tablet mode: the eraser end of the pen
+                    hl -> Color.argb(110, 255, 214, 0)
+                    else -> penColor
+                }
                 val s = InkStroke(nextId++, color, if (hl) 0.014f else 0.0028f)
                 val (nx, ny) = norm(e.x, e.y, r)
                 s.add(nx, ny, e.pressure)
@@ -128,7 +168,7 @@ class InkSurface(ctx: Context, private val link: Link) : SurfaceView(ctx),
                 if (s == null) { if (erasing) eraseAt(e.x, e.y, r) } else addPoint(s, e.x, e.y, e.pressure, r)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                current?.let { it.committed = true; link.end(it.id) }
+                current?.let { it.endedAt = System.currentTimeMillis(); it.committed = true; link.end(it.id) }
                 current = null
                 renderer.commit()
                 pendingBackground?.let { pendingBackground = null; background = it; redrawAll() }

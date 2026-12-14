@@ -29,6 +29,7 @@ class MainActivity : Activity() {
             onClear = { ink.clearInk(notify = false) },
             onState = { mode -> runOnUiThread { setStatus(mode) } },
             onPaired = { p -> runOnUiThread { toast(getString(R.string.paired_toast, p.name)) } },
+            onMode = { on -> runOnUiThread { if (ink.tabletMode != on) { ink.tabletMode = on; ink.clearInk(notify = false); setStatus(connMode) } } },
         )
         ink = InkSurface(this, link)
         ink.fingerDraws = getSharedPreferences("slidepen", MODE_PRIVATE).getBoolean("fingerDraws", false)
@@ -49,8 +50,12 @@ class MainActivity : Activity() {
         link.start()
     }
 
+    private var connMode: String? = null
+
     private fun setStatus(mode: String?) {
+        connMode = mode
         status.text = when {
+            mode != null && ink.tabletMode -> getString(R.string.status_connected, mode) + " · " + getString(R.string.tablet_mode)
             mode != null -> getString(R.string.status_connected, mode)
             link.pair != null -> getString(R.string.status_searching, link.pair!!.name)
             else -> getString(R.string.status_waiting)
